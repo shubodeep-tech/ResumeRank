@@ -1,3 +1,6 @@
+LIVE DEMO:
+https://resume-rank-alpha.vercel.app/
+
 # 📄 ResumeRank - AI Resume Analyzer
 
 ResumeRank is an AI-powered resume screening platform that helps recruiters analyze and rank resumes based on a job description. Recruiters can upload multiple resumes, and the application evaluates each candidate using AI, ATS scoring, and skill matching.
