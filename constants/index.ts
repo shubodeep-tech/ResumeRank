@@ -183,59 +183,63 @@ export const resumes: Resume[] = [
 
 export const AIResponseFormat = `
       interface Feedback {
-      overallScore: number; //max 100
+      candidateName: string; // Extract the full name of the applicant from the resume
+      recommendation: "Shortlist" | "Review" | "Reject"; // Recruiter recommendation based on qualifications vs job description
+      summary: string; // A 2-sentence executive summary explaining the candidate's fit, strengths, and any gaps.
+      overallScore: number; // max 100, overall match score
       ATS: {
-        score: number; //rate based on ATS suitability
+        score: number; // rate based on ATS suitability
         tips: {
           type: "good" | "improve";
-          tip: string; //give 3-4 tips
+          tip: string; // give 3-4 tips
         }[];
       };
       toneAndStyle: {
-        score: number; //max 100
+        score: number; // max 100
         tips: {
           type: "good" | "improve";
-          tip: string; //make it a short "title" for the actual explanation
-          explanation: string; //explain in detail here
-        }[]; //give 3-4 tips
+          tip: string; // make it a short "title" for the actual explanation
+          explanation: string; // explain in detail here
+        }[]; // give 3-4 tips
       };
       content: {
-        score: number; //max 100
+        score: number; // max 100
         tips: {
           type: "good" | "improve";
-          tip: string; //make it a short "title" for the actual explanation
-          explanation: string; //explain in detail here
-        }[]; //give 3-4 tips
+          tip: string; // make it a short "title" for the actual explanation
+          explanation: string; // explain in detail here
+        }[]; // give 3-4 tips
       };
       structure: {
-        score: number; //max 100
+        score: number; // max 100
         tips: {
           type: "good" | "improve";
-          tip: string; //make it a short "title" for the actual explanation
-          explanation: string; //explain in detail here
-        }[]; //give 3-4 tips
+          tip: string; // make it a short "title" for the actual explanation
+          explanation: string; // explain in detail here
+        }[]; // give 3-4 tips
       };
       skills: {
-        score: number; //max 100
+        score: number; // max 100
         tips: {
           type: "good" | "improve";
-          tip: string; //make it a short "title" for the actual explanation
-          explanation: string; //explain in detail here
-        }[]; //give 3-4 tips
+          tip: string; // make it a short "title" for the actual explanation
+          explanation: string; // explain in detail here
+        }[]; // give 3-4 tips
       };
     }`;
 
 export const prepareInstructions = ({jobTitle, jobDescription}: { jobTitle: string; jobDescription: string; }) =>
-    `You are an expert in ATS (Applicant Tracking System) and resume analysis.
-      Please analyze and rate this resume and suggest how to improve it.
-      The rating can be low if the resume is bad.
-      Be thorough and detailed. Don't be afraid to point out any mistakes or areas for improvement.
-      If there is a lot to improve, don't hesitate to give low scores. This is to help the user to improve their resume.
-      If available, use the job description for the job user is applying to to give more detailed feedback.
-      If provided, take the job description into consideration.
-      The job title is: ${jobTitle}
-      The job description is: ${jobDescription}
+    `You are an experienced recruiter and ATS (Applicant Tracking System) specialist.
+      Review this resume and compare it against the job description below.
+      Score each category based only on what is visible in the resume. Be direct but constructive.
+      Identify the candidate's name from the resume and determine a recommendation:
+      - "Shortlist": Meets most/all core requirements.
+      - "Review": Has potential, but matches only partially or requires follow-up.
+      - "Reject": Does not meet core requirements.
+      Provide a concise 2-sentence recruiter summary.
+      Target role: ${jobTitle || 'Not provided'}
+      Job description: ${jobDescription || 'Not provided'}
       Provide the feedback using the following format:
       ${AIResponseFormat}
-      Return the analysis as an JSON object, without any other text and without the backticks.
-      Do not include any other text or comments.`;
+      Return the analysis as a JSON object, without any other text and without the backticks.
+      Do not include any other text, markdown formatting, or comments outside the JSON.`;

@@ -1,13 +1,24 @@
+interface Job {
+    id: string;
+    title: string;
+    company: string;
+    description: string;
+    createdAt: string;
+}
+
 interface Resume {
     id: string;
-    companyName?: string;
-    jobTitle?: string;
+    jobId: string;
     imagePath: string;
     resumePath: string;
     feedback: Feedback;
+    createdAt?: string;
 }
 
 interface Feedback {
+    candidateName: string;
+    recommendation: "Shortlist" | "Review" | "Reject";
+    summary: string;
     overallScore: number;
     ATS: {
         score: number;

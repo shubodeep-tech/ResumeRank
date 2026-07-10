@@ -15,52 +15,55 @@ const Upload = () => {
     const [file, setFile] = useState<File | null>(null);
 
     const handleFileSelect = (file: File | null) => {
-        setFile(file)
+        setFile(file);
+        setStatusText('');
     }
 
-    const handleAnalyze = async ({ companyName, jobTitle, jobDescription, file }: { companyName: string, jobTitle: string, jobDescription: string, file: File  }) => {
+    const handleAnalyze = async ({ jobTitle, jobDescription, file }: { jobTitle: string, jobDescription: string, file: File  }) => {
         setIsProcessing(true);
 
-        setStatusText('Uploading the file...');
-        const uploadedFile = await fs.upload([file]);
-        if(!uploadedFile) return setStatusText('Error: Failed to upload file');
+        try {
+            setStatusText('Uploading your resume...');
+            const uploadedFile = await fs.upload([file]);
+            if(!uploadedFile) throw new Error('We could not upload this PDF. Please try again.');
 
-        setStatusText('Converting to image...');
-        const imageFile = await convertPdfToImage(file);
-        if(!imageFile.file) return setStatusText('Error: Failed to convert PDF to image');
+            setStatusText('Preparing your review...');
+            const imageFile = await convertPdfToImage(file);
+            if(!imageFile.file) throw new Error('We could not read this PDF. Please choose another file.');
 
-        setStatusText('Uploading the image...');
-        const uploadedImage = await fs.upload([imageFile.file]);
-        if(!uploadedImage) return setStatusText('Error: Failed to upload image');
+            const uploadedImage = await fs.upload([imageFile.file]);
+            if(!uploadedImage) throw new Error('We could prepare the resume preview. Please try again.');
 
-        setStatusText('Preparing data...');
-        const uuid = generateUUID();
-        const data = {
-            id: uuid,
-            resumePath: uploadedFile.path,
-            imagePath: uploadedImage.path,
-            companyName, jobTitle, jobDescription,
-            feedback: '',
+            const uuid = generateUUID();
+            const data = {
+                id: uuid,
+                resumePath: uploadedFile.path,
+                imagePath: uploadedImage.path,
+                jobTitle, jobDescription,
+                feedback: '',
+            }
+            await kv.set(`resume:${uuid}`, JSON.stringify(data));
+
+            setStatusText('Reviewing key strengths and improvements...');
+
+            const feedback = await ai.feedback(
+                uploadedFile.path,
+                prepareInstructions({ jobTitle, jobDescription })
+            )
+            if (!feedback) throw new Error('The review could not be completed. Please try again.');
+
+            const feedbackText = typeof feedback.message.content === 'string'
+                ? feedback.message.content
+                : feedback.message.content[0].text;
+
+            data.feedback = JSON.parse(feedbackText);
+            await kv.set(`resume:${uuid}`, JSON.stringify(data));
+            setStatusText('Your review is ready. Opening it now...');
+            navigate(`/resume/${uuid}`);
+        } catch (error) {
+            setStatusText(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+            setIsProcessing(false);
         }
-        await kv.set(`resume:${uuid}`, JSON.stringify(data));
-
-        setStatusText('Analyzing...');
-
-        const feedback = await ai.feedback(
-            uploadedFile.path,
-            prepareInstructions({ jobTitle, jobDescription })
-        )
-        if (!feedback) return setStatusText('Error: Failed to analyze resume');
-
-        const feedbackText = typeof feedback.message.content === 'string'
-            ? feedback.message.content
-            : feedback.message.content[0].text;
-
-        data.feedback = JSON.parse(feedbackText);
-        await kv.set(`resume:${uuid}`, JSON.stringify(data));
-        setStatusText('Analysis complete, redirecting...');
-        console.log(data);
-        navigate(`/resume/${uuid}`);
     }
 
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -69,13 +72,15 @@ const Upload = () => {
         if(!form) return;
         const formData = new FormData(form);
 
-        const companyName = formData.get('company-name') as string;
         const jobTitle = formData.get('job-title') as string;
         const jobDescription = formData.get('job-description') as string;
 
-        if(!file) return;
+        if(!file) {
+            setStatusText('Choose a resume PDF before starting the review.');
+            return;
+        }
 
-        handleAnalyze({ companyName, jobTitle, jobDescription, file });
+        handleAnalyze({ jobTitle, jobDescription, file });
     }
 
     return (
@@ -84,37 +89,41 @@ const Upload = () => {
 
             <section className="main-section">
                 <div className="page-heading py-16">
-                    <h1>Smart feedback for your dream job</h1>
+                    <h1>Review a resume</h1>
                     {isProcessing ? (
                         <>
                             <h2>{statusText}</h2>
                             <img src="/images/resume-scan.gif" className="w-full" />
                         </>
                     ) : (
-                        <h2>Drop your resume for an ATS score and improvement tips</h2>
+                        <>
+                            <h2>Upload a PDF. Add a target role only if you want a more tailored review.</h2>
+                            {statusText && <p className="text-sm text-red-600">{statusText}</p>}
+                        </>
                     )}
                     {!isProcessing && (
                         <form id="upload-form" onSubmit={handleSubmit} className="flex flex-col gap-4 mt-8">
                             <div className="form-div">
-                                <label htmlFor="company-name">Company Name</label>
-                                <input type="text" name="company-name" placeholder="Company Name" id="company-name" />
-                            </div>
-                            <div className="form-div">
-                                <label htmlFor="job-title">Job Title</label>
-                                <input type="text" name="job-title" placeholder="Job Title" id="job-title" />
-                            </div>
-                            <div className="form-div">
-                                <label htmlFor="job-description">Job Description</label>
-                                <textarea rows={5} name="job-description" placeholder="Job Description" id="job-description" />
-                            </div>
-
-                            <div className="form-div">
-                                <label htmlFor="uploader">Upload Resume</label>
+                                <label htmlFor="uploader">Resume PDF</label>
                                 <FileUploader onFileSelect={handleFileSelect} />
                             </div>
 
+                            <details className="w-full rounded-2xl bg-white p-4 text-left shadow-sm">
+                                <summary className="cursor-pointer font-semibold text-dark-200">Add target role details (optional)</summary>
+                                <div className="flex flex-col gap-4 pt-4">
+                                    <div className="form-div">
+                                        <label htmlFor="job-title">Target role</label>
+                                        <input type="text" name="job-title" placeholder="e.g. Product Designer" id="job-title" />
+                                    </div>
+                                    <div className="form-div">
+                                        <label htmlFor="job-description">Job description</label>
+                                        <textarea rows={4} name="job-description" placeholder="Paste the job description here" id="job-description" />
+                                    </div>
+                                </div>
+                            </details>
+
                             <button className="primary-button" type="submit">
-                                Analyze Resume
+                                Get resume review
                             </button>
                         </form>
                     )}
