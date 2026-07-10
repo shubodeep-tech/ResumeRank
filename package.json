@@ -1,12 +1,11 @@
 {
-  "name": "ai-resume-analyzer",
+  "name": "ResumeRank",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "react-router build",
     "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc"
+  "build": "react-router build",
+  "start": "react-router-serve ./build/server/index.js"
   },
   "dependencies": {
     "@react-router/node": "^7.5.3",
