@@ -1,9 +1,10 @@
 import type { Route } from "./+types/job";
 import Navbar from "~/components/Navbar";
 import FileUploader from "~/components/FileUploader";
+import Toast, { type ToastMessage } from "~/components/Toast";
 import {usePuterStore} from "~/lib/puter";
 import {Link, useNavigate, useParams} from "react-router";
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import {convertPdfToImage} from "~/lib/pdf2img";
 import {generateUUID} from "~/lib/utils";
 import {prepareInstructions} from "../../constants";
@@ -31,6 +32,18 @@ export default function JobDetails() {
   const [loadingCandidates, setLoadingCandidates] = useState(true);
   const [processingQueue, setProcessingQueue] = useState<ProcessingFile[]>([]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const dismissToast = useCallback((toastId: string) => {
+    setToasts((currentToasts) => currentToasts.filter((toast) => toast.id !== toastId));
+  }, []);
+
+  const showToast = useCallback((toast: Omit<ToastMessage, "id">) => {
+    setToasts((currentToasts) => [
+      ...currentToasts,
+      { ...toast, id: generateUUID() },
+    ].slice(-3));
+  }, []);
 
   useEffect(() => {
     if(!isLoading && !auth.isAuthenticated) navigate(`/auth?next=/job/${id}`);
@@ -133,12 +146,22 @@ export default function JobDetails() {
 
         await kv.set(`resume:${resumeId}`, JSON.stringify(data));
         updateFileStatus('completed');
+        showToast({
+          title: 'Screening complete',
+          description: `${file.name} has been added to the applicant rankings.`,
+          tone: 'success',
+        });
 
         // Reload candidates list to update dashboard
         loadCandidates();
       } catch (err) {
         console.error("Error screening candidate", err);
         updateFileStatus('failed', err instanceof Error ? err.message : 'Screening failed');
+        showToast({
+          title: 'Screening failed',
+          description: `${file.name} could not be screened. Please try again.`,
+          tone: 'error',
+        });
       }
     }
   };
@@ -186,6 +209,12 @@ export default function JobDetails() {
   return (
     <main className="bg-gray-50 min-h-screen flex flex-col pt-0">
       <Navbar />
+
+      <div className="fixed right-4 top-20 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-3 sm:right-6 sm:top-24">
+        {toasts.map((toast) => (
+          <Toast key={toast.id} {...toast} onDismiss={dismissToast} />
+        ))}
+      </div>
 
       <div className="flex flex-1 flex-col lg:flex-row w-full mt-10 overflow-hidden">
         {/* Left Side: Job Description Details */}
